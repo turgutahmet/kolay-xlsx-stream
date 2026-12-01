@@ -106,6 +106,15 @@ abstract class BaseXlsxWriter
     protected int $sheetUncompressedSize = 0;
     protected int $sheetCompressedSize = 0;
     protected int $sheetOffset = 0;
+
+    /**
+     * Unix time the current sheet entry was opened with. The local file
+     * header and the central-directory record must carry the SAME time:
+     * strict ZIP readers (zip-rs, and calamine on top of it) reject an
+     * archive whose two copies disagree, and a sheet that takes longer than
+     * the 2-second DOS-time resolution would otherwise get two.
+     */
+    protected int $sheetTimestamp = 0;
     protected int $currentSheetRow = 0;
     protected int $totalRows = 0;
 
@@ -1285,6 +1294,16 @@ abstract class BaseXlsxWriter
     /**
      * Convert Unix timestamp to DOS time and date (separate fields)
      */
+    /**
+     * The clock entry timestamps are taken from. A seam for tests; every
+     * entry reads it exactly once and reuses the value for both its local
+     * header and its central-directory record.
+     */
+    protected function now(): int
+    {
+        return time();
+    }
+
     protected function dosTimeParts(int $timestamp): array
     {
         $d = getdate($timestamp);
@@ -2547,7 +2566,8 @@ abstract class BaseXlsxWriter
      */
     protected function openSheetStream(string $filename): void
     {
-        [$mtime, $mdate] = $this->dosTimeParts(time());
+        $this->sheetTimestamp = $this->now();
+        [$mtime, $mdate] = $this->dosTimeParts($this->sheetTimestamp);
 
         // Write local file header
         $header = pack('V', self::LOCAL_FILE_HEADER_SIGNATURE);
@@ -2813,7 +2833,7 @@ abstract class BaseXlsxWriter
             'offset' => $this->sheetOffset,
             'compression' => self::COMPRESSION_DEFLATED,
             'flags' => 0x0008,
-            'timestamp' => time(),
+            'timestamp' => $this->sheetTimestamp,
         ];
 
         $this->sheets[count($this->sheets) - 1]['rows'] = $this->currentSheetRow;
@@ -3458,7 +3478,8 @@ abstract class BaseXlsxWriter
 
         $this->assertZip32Compatible($this->currentOffset, "cumulative archive offset before copying '{$name}'");
 
-        [$mtime, $mdate] = $this->dosTimeParts(time());
+        $timestamp = $this->now();
+        [$mtime, $mdate] = $this->dosTimeParts($timestamp);
 
         $header = pack('V', self::LOCAL_FILE_HEADER_SIGNATURE);
         $header .= pack('v', self::VERSION_NEEDED);
@@ -3503,7 +3524,7 @@ abstract class BaseXlsxWriter
             'offset' => $offset,
             'compression' => $entry['method'],
             'flags' => 0x0000,
-            'timestamp' => time(),
+            'timestamp' => $timestamp,
         ];
     }
 
@@ -4104,7 +4125,8 @@ abstract class BaseXlsxWriter
         $this->assertZip32Compatible($compressedSize, "static file '{$filename}' compressed size");
         $this->assertZip32Compatible($this->currentOffset, 'cumulative archive offset before static file');
 
-        [$mtime, $mdate] = $this->dosTimeParts(time());
+        $timestamp = $this->now();
+        [$mtime, $mdate] = $this->dosTimeParts($timestamp);
 
         $this->centralDirectory[] = [
             'filename' => $filename,
@@ -4114,7 +4136,7 @@ abstract class BaseXlsxWriter
             'offset' => $this->currentOffset,
             'compression' => self::COMPRESSION_DEFLATED,
             'flags' => 0x0000,
-            'timestamp' => time(),
+            'timestamp' => $timestamp,
         ];
 
         $header = pack('V', self::LOCAL_FILE_HEADER_SIGNATURE);

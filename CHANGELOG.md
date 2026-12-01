@@ -5,6 +5,33 @@ All notable changes to `kolay/xlsx-stream` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.1] — 2026-12-02
+
+A patch release. Output bytes do not change, apart from the timestamp
+fields described below. The KXSI format and [SPEC.md](SPEC.md) are
+unchanged, and so is the API.
+
+### Fixed
+
+- **ZIP entries now carry one modification time.** Previously the writer
+  read the clock twice for each entry. A sheet took one reading when it
+  opened (local file header) and another when it finished (central
+  directory). Static and template-copied entries also read it twice, a few
+  microseconds apart. When the two readings fell on opposite sides of a
+  2-second DOS-time boundary, which happens in nearly every large export,
+  the two copies disagreed. Excel, LibreOffice and Numbers ignore this.
+  Strict readers do not: zip-rs, and calamine (the standard Rust XLSX
+  reader) on top of it, reject the archive with "last modified time
+  mismatch". Each entry now reads the clock once and writes that value to
+  both places. Found while porting the writer to Rust.
+
+### Added
+
+- `BaseXlsxWriter::now()`: the protected clock seam that entry timestamps
+  come from. `ZipTimestampConsistencyTest` uses it to drive a clock that
+  jumps on every read, which makes any double read fail deterministically.
+- README: a pointer to the Rust port, `kolay-xlsx-stream` on crates.io.
+
 ## [3.5.0] — 2026-09-11
 
 Template mode: stream rows into a layout another producer authored. A
