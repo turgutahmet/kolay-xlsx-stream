@@ -1384,6 +1384,19 @@ v3.1/v3.2 extend the same sidecar with additional TLV sections
 (`STAT`/`SCRC`/`TDIG`/`CHLL`) under the identical opaque-part contract;
 manual open-tests are repeated against real Excel before every tag.
 
+Since v3.5.1 every ZIP entry carries one modification time in both its
+local header and its central-directory record, so strict ZIP readers
+(zip-rs, calamine) accept even exports that take minutes to write.
+
+### Rust
+
+[`kolay-xlsx-stream`](https://crates.io/crates/kolay-xlsx-stream) is the
+Rust port, and [`kolay-xlsx-stream-laravel`](https://crates.io/crates/kolay-xlsx-stream-laravel)
+integrates it with Laravel for Rust. Given the same calls, the Rust writer
+produces byte-identical files, which its test suite checks against this
+package's conformance vectors. The two languages read each other's
+workbooks, including the KXSI sidecar, locally and over S3.
+
 - Multi-tenant SaaS applications
 
 ## Contributing
